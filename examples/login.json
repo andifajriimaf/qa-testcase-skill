@@ -1,0 +1,139 @@
+{
+  "modul": "Login Web",
+  "sumber": "PRD login v1.2 / suite login saucedemo",
+  "testcases": [
+    {
+      "id": "TC01",
+      "judul": "Login dengan kredensial valid",
+      "jenis": "positif",
+      "prioritas": "P1",
+      "tag": ["auth"],
+      "prekondisi": "Akun terdaftar dengan status aktif",
+      "langkah": [
+        "Buka halaman login",
+        "Isi username dan password yang valid",
+        "Klik tombol Masuk"
+      ],
+      "hasil": "User masuk ke halaman dashboard dan nama user tampil di header"
+    },
+    {
+      "id": "TC02",
+      "judul": "Login dengan akun yang dikunci",
+      "jenis": "negatif",
+      "prioritas": "P1",
+      "tag": ["auth"],
+      "prekondisi": "Ada akun berstatus terkunci (locked-out)",
+      "langkah": [
+        "Buka halaman login",
+        "Isi username akun terkunci dan password valid",
+        "Klik tombol Masuk"
+      ],
+      "hasil": "Login ditolak dengan pesan bahwa akun terkunci; user tidak masuk ke dashboard"
+    },
+    {
+      "id": "TC03",
+      "judul": "Login dengan password salah",
+      "jenis": "negatif",
+      "prioritas": "P1",
+      "tag": ["auth"],
+      "prekondisi": "Akun terdaftar dengan status aktif",
+      "langkah": [
+        "Buka halaman login",
+        "Isi username valid dan password salah",
+        "Klik tombol Masuk"
+      ],
+      "hasil": "Login ditolak dengan pesan kredensial tidak cocok; tidak ada keterangan apakah username ada atau tidak"
+    },
+    {
+      "id": "TC04",
+      "judul": "Login dengan username yang tidak terdaftar",
+      "jenis": "negatif",
+      "prioritas": "P2",
+      "tag": ["auth"],
+      "prekondisi": "Username belum terdaftar di sistem",
+      "langkah": [
+        "Buka halaman login",
+        "Isi username yang tidak terdaftar dan password apa pun",
+        "Klik tombol Masuk"
+      ],
+      "hasil": "Login ditolak dengan pesan kredensial tidak cocok (pesan sama dengan password salah, tidak membocorkan keberadaan akun)"
+    },
+    {
+      "id": "TC05",
+      "judul": "Login dengan username kosong",
+      "jenis": "boundary",
+      "prioritas": "P2",
+      "prekondisi": "Halaman login terbuka",
+      "langkah": [
+        "Buka halaman login",
+        "Biarkan kolom username kosong, isi password valid",
+        "Klik tombol Masuk"
+      ],
+      "hasil": "Login ditolak dengan pesan bahwa username wajib diisi"
+    },
+    {
+      "id": "TC06",
+      "judul": "Login dengan password kosong",
+      "jenis": "boundary",
+      "prioritas": "P2",
+      "prekondisi": "Halaman login terbuka",
+      "langkah": [
+        "Buka halaman login",
+        "Isi username valid, biarkan kolom password kosong",
+        "Klik tombol Masuk"
+      ],
+      "hasil": "Login ditolak dengan pesan bahwa password wajib diisi"
+    },
+    {
+      "id": "TC07",
+      "judul": "Isi payload SQL injection di kolom login",
+      "jenis": "keamanan",
+      "prioritas": "P1",
+      "tag": ["keamanan"],
+      "prekondisi": "Halaman login terbuka",
+      "langkah": [
+        "Buka halaman login",
+        "Isi username dengan payload SQL injection, misal ' OR 1=1 --",
+        "Isi password bebas, klik tombol Masuk"
+      ],
+      "hasil": "Login ditolak; tidak ada error database yang tampil di layar dan tidak ada akun yang terbuka"
+    },
+    {
+      "id": "TC08",
+      "judul": "Akses halaman dashboard langsung tanpa login",
+      "jenis": "keamanan",
+      "prioritas": "P1",
+      "tag": ["auth", "keamanan"],
+      "prekondisi": "Belum login sama sekali",
+      "langkah": [
+        "Buka URL halaman dashboard langsung tanpa lewat halaman login"
+      ],
+      "hasil": "Akses diblokir dan user diarahkan ke halaman login"
+    },
+    {
+      "id": "TC09",
+      "judul": "Pesan error login konsisten berbahasa dan bisa dibaca",
+      "jenis": "usable",
+      "prioritas": "P3",
+      "prekondisi": "Halaman login terbuka",
+      "langkah": [
+        "Klik tombol Masuk tanpa mengisi apa pun",
+        "Perhatikan pesan error yang tampil"
+      ],
+      "hasil": "Pesan error tampil utuh, berbahasa konsisten dengan aplikasi, dan tidak hilang sebelum bisa dibaca"
+    },
+    {
+      "id": "TC10",
+      "judul": "Case-sensitivity username dan password",
+      "jenis": "data",
+      "prioritas": "P3",
+      "prekondisi": "Akun terdaftar dengan username berisi huruf besar dan kecil",
+      "langkah": [
+        "Buka halaman login",
+        "Isi username dengan urutan huruf besar/kecil berbeda dari terdaftar, password valid",
+        "Klik tombol Masuk"
+      ],
+      "hasil": "Hasil sesuai kebijakan: kalau username sensitif huruf maka ditolak; password selalu sensitif huruf"
+    }
+  ]
+}

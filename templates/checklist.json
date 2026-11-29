@@ -1,0 +1,20 @@
+{
+  "jenis_wajib": [
+    {"jenis": "positif", "kapan": "alur normal sesuai requirement (happy path)"},
+    {"jenis": "negatif", "kapan": "input salah / kondisi gagal, sistem menolak dengan benar"},
+    {"jenis": "boundary", "kapan": "batas nilai: limit, angka 0/negatif, data maksimal, nol item"},
+    {"jenis": "keamanan", "kapan": "auth, injection, akses data user lain, ulang kirim"}
+  ],
+  "jenis_tambahan": [
+    {"jenis": "data", "kapan": "konsistensi data sebelum/sesudah aksi (saldo, stok, status)"},
+    {"jenis": "usable", "kapan": "pesan error jelas, bahasa konsisten, status tampilan benar"}
+  ],
+  "tag_disarankan": [
+    {"tag": "auth", "kapan": "login, sesi, role/otorisasi, akses tanpa login"},
+    {"tag": "uang", "kapan": "rounding, mata uang, saldo bisa minus, rekonsiliasi"},
+    {"tag": "idempotensi", "kapan": "double submit, retry, kirim ulang transaksi yang sama"},
+    {"tag": "timeout", "kapan": "respons lambat, koneksi putus di tengah proses, retry client"},
+    {"tag": "konkurensi", "kapan": "dua user/proses menyentuh data yang sama bersamaan"},
+    {"tag": "audit", "kapan": "jurnal/log transaksi yang bisa ditelusuri dan tidak bisa diubah"}
+  ]
+}
