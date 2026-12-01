@@ -28,8 +28,20 @@ JENIS_WAJIB = ("positif", "negatif", "boundary", "keamanan")
 SKILL_ROOT = Path(__file__).resolve().parent.parent
 CHECKLIST_PATH = SKILL_ROOT / "templates" / "checklist.json"
 
-CSV_HEADER = ["ID", "Judul", "Jenis", "Prioritas", "Prekondisi",
-              "Langkah", "Hasil Diharapkan", "Tag"]
+FIELDS = {
+    "id": "ID",
+    "judul": "Judul",
+    "jenis": "Jenis",
+    "prioritas": "Prioritas",
+    "prekondisi": "Prekondisi",
+    "langkah": "Langkah",
+    "hasil": "Hasil Diharapkan",
+    "tag": "Tag",
+}
+DEFAULT_WAJIB = ("id", "judul", "jenis", "prioritas", "langkah", "hasil")
+FORMAT_KEYS = ("wajib", "kolom_tambahan", "label")
+
+CSV_HEADER = list(FIELDS.values())
 
 
 def _label(tc, i):
@@ -46,11 +58,105 @@ def _check_str(tc, label, field, errors, required=True):
         errors.append(f"{label}: field '{field}' wajib berupa string tidak kosong.")
 
 
+def read_format(doc):
+    """Baca blok opsional `format`. Kembalikan (format, errors).
+
+    Tanpa blok `format`, hasilnya format standar (semua kolom, field wajib
+    default), jadi perilaku lama tidak berubah.
+    """
+    fmt = doc.get("format") if isinstance(doc, dict) else None
+    result = {"custom": fmt is not None, "wajib": list(DEFAULT_WAJIB),
+              "tambahan": [], "label": {}}
+    if fmt is None:
+        return result, []
+    if not isinstance(fmt, dict):
+        return result, ["Field 'format' (kalau diisi) harus berupa object."]
+
+    errors = []
+    for key in fmt:
+        if key not in FORMAT_KEYS:
+            errors.append(f"format: key '{key}' tidak dikenal "
+                          f"(yang bisa dipakai: {', '.join(FORMAT_KEYS)}).")
+
+    wajib = fmt.get("wajib", list(DEFAULT_WAJIB))
+    if not isinstance(wajib, list) or not all(isinstance(w, str) for w in wajib):
+        errors.append("format.wajib harus list nama field.")
+    else:
+        for w in wajib:
+            if w not in FIELDS:
+                errors.append(f"format.wajib: field '{w}' tidak dikenal "
+                              f"(field standar: {', '.join(FIELDS)}).")
+        if "id" not in wajib:
+            errors.append("format.wajib harus berisi 'id' (dipakai untuk cek duplikat).")
+        result["wajib"] = [w for w in wajib if w in FIELDS]
+
+    tambahan = fmt.get("kolom_tambahan", [])
+    if not isinstance(tambahan, list) or not all(
+            isinstance(t, str) and t.strip() for t in tambahan):
+        errors.append("format.kolom_tambahan harus list nama field.")
+    else:
+        for t in tambahan:
+            if t in FIELDS:
+                errors.append(f"format.kolom_tambahan: '{t}' sudah field standar, "
+                              f"tidak perlu ditambahkan.")
+        if len(set(tambahan)) != len(tambahan):
+            errors.append("format.kolom_tambahan berisi nama field duplikat.")
+        result["tambahan"] = [t for t in dict.fromkeys(tambahan) if t not in FIELDS]
+
+    label = fmt.get("label", {})
+    if not isinstance(label, dict):
+        errors.append("format.label harus object {field: \"Nama Kolom\"}.")
+    else:
+        for field, text in label.items():
+            if field not in FIELDS and field not in result["tambahan"]:
+                errors.append(f"format.label: field '{field}' tidak ada di field "
+                              f"standar maupun kolom_tambahan.")
+            elif not isinstance(text, str) or not text.strip():
+                errors.append(f"format.label: label untuk '{field}' harus string tidak kosong.")
+            else:
+                result["label"][field] = text
+    return result, errors
+
+
+def _cases(doc):
+    cases = doc.get("testcases") if isinstance(doc, dict) else None
+    return [tc for tc in cases if isinstance(tc, dict)] if isinstance(cases, list) else []
+
+
+def _dipakai(doc, fmt, field):
+    """Field standar ikut dipakai (validasi/kolom/coverage) atau tidak."""
+    if not fmt["custom"] or field in fmt["wajib"]:
+        return True
+    return any(tc.get(field) is not None for tc in _cases(doc))
+
+
+def columns(doc):
+    """Kolom CSV: list (field, header)."""
+    fmt, _ = read_format(doc)
+    fields = [f for f in FIELDS if _dipakai(doc, fmt, f)] + fmt["tambahan"]
+    return [(f, fmt["label"].get(f, FIELDS.get(f, f))) for f in fields]
+
+
+def unknown_fields(doc):
+    """Field di test case yang tidak dikenal: {field: [id, ...]}."""
+    fmt, _ = read_format(doc)
+    known = set(FIELDS) | set(fmt["tambahan"])
+    found = {}
+    for i, tc in enumerate(_cases(doc), 1):
+        for key in tc:
+            if key not in known:
+                found.setdefault(key, []).append(tc.get("id") or f"testcases[{i}]")
+    return found
+
+
 def validate(doc):
     """Kembalikan daftar pesan error (list kosong = valid)."""
     errors = []
     if not isinstance(doc, dict):
         return ["File JSON harus berupa object (mulai dengan {), bukan array."]
+
+    fmt, errors = read_format(doc)
+    wajib = set(fmt["wajib"])
 
     _check_str(doc, "dokumen", "modul", errors)
 
@@ -74,53 +180,76 @@ def validate(doc):
         else:
             seen_ids.add(tc_id)
 
-        _check_str(tc, label, "judul", errors)
+        def cek(field):
+            """Validasi field kalau wajib, atau kalau opsional tapi diisi."""
+            return field in wajib or tc.get(field) is not None
 
-        if tc.get("jenis") not in JENIS:
+        for field in ("judul", "prekondisi", "hasil"):
+            _check_str(tc, label, field, errors, required=field in wajib)
+
+        if cek("jenis") and tc.get("jenis") not in JENIS:
             errors.append(f"{label}: 'jenis' harus salah satu dari: "
                           f"{', '.join(JENIS)} (sekarang: {tc.get('jenis')!r}).")
 
-        if tc.get("prioritas") not in PRIORITAS:
+        if cek("prioritas") and tc.get("prioritas") not in PRIORITAS:
             errors.append(f"{label}: 'prioritas' harus salah satu dari: "
                           f"{', '.join(PRIORITAS)} (sekarang: {tc.get('prioritas')!r}).")
 
-        _check_str(tc, label, "prekondisi", errors, required=False)
-
         langkah = tc.get("langkah")
-        if not isinstance(langkah, list) or not langkah:
-            errors.append(f"{label}: field 'langkah' wajib: list minimal 1 langkah.")
-        elif not all(isinstance(k, str) and k.strip() for k in langkah):
-            errors.append(f"{label}: tiap item di 'langkah' harus string tidak kosong.")
-
-        _check_str(tc, label, "hasil", errors)
+        if cek("langkah"):
+            if not isinstance(langkah, list) or not langkah:
+                errors.append(f"{label}: field 'langkah' wajib: list minimal 1 langkah.")
+            elif not all(isinstance(k, str) and k.strip() for k in langkah):
+                errors.append(f"{label}: tiap item di 'langkah' harus string tidak kosong.")
 
         tag = tc.get("tag")
-        if tag is not None and (not isinstance(tag, list)
-                                or not all(isinstance(t, str) and t.strip() for t in tag)):
+        if cek("tag") and (not isinstance(tag, list)
+                           or not all(isinstance(t, str) and t.strip() for t in tag)):
             errors.append(f"{label}: field 'tag' (kalau diisi) harus list string.")
+        elif "tag" in wajib and not tag:
+            errors.append(f"{label}: field 'tag' wajib: list minimal 1 tag.")
+
+        for field in fmt["tambahan"]:
+            val = tc.get(field)
+            if val is None or isinstance(val, (str, int, float, bool)):
+                continue
+            if not (isinstance(val, list) and all(isinstance(v, str) for v in val)):
+                errors.append(f"{label}: field '{field}' harus teks, angka, "
+                              f"atau list string.")
 
     return errors
 
 
 def coverage(doc):
     """Ringkasan coverage: hitungan jenis/prioritas + peringatan."""
-    cases = doc.get("testcases") or []
-    by_jenis = Counter(tc.get("jenis") for tc in cases)
-    by_prioritas = Counter(tc.get("prioritas") for tc in cases)
+    fmt, _ = read_format(doc)
+    cases = _cases(doc)
+    pakai_jenis = _dipakai(doc, fmt, "jenis")
+    pakai_prioritas = _dipakai(doc, fmt, "prioritas")
+    by_jenis = Counter(tc.get("jenis") for tc in cases if tc.get("jenis") is not None)
+    by_prioritas = Counter(tc.get("prioritas") for tc in cases
+                           if tc.get("prioritas") is not None)
 
     warnings = []
-    for jenis in JENIS_WAJIB:
-        if by_jenis.get(jenis, 0) == 0:
-            warnings.append(f"Tidak ada case jenis '{jenis}' — "
-                            f"jenis ini wajib ada minimal 1 case.")
+    if pakai_jenis:
+        for jenis in JENIS_WAJIB:
+            if by_jenis.get(jenis, 0) == 0:
+                warnings.append(f"Tidak ada case jenis '{jenis}' — "
+                                f"jenis ini wajib ada minimal 1 case.")
+    for field, ids in unknown_fields(doc).items():
+        warnings.append(f"Field '{field}' ({', '.join(ids)}) tidak dikenal dan tidak "
+                        f"ikut ke CSV — tambahkan ke format.kolom_tambahan kalau "
+                        f"mau jadi kolom.")
 
     tags_used = set()
     for tc in cases:
-        if isinstance(tc, dict) and isinstance(tc.get("tag"), list):
+        if isinstance(tc.get("tag"), list):
             tags_used.update(t for t in tc.get("tag") if isinstance(t, str))
 
     return {
         "total": len(cases),
+        "pakai_jenis": pakai_jenis,
+        "pakai_prioritas": pakai_prioritas,
         "by_jenis": by_jenis,
         "by_prioritas": by_prioritas,
         "warnings": warnings,
@@ -138,20 +267,24 @@ def coverage_markdown(doc, report):
     if doc.get("sumber"):
         lines += [f"Sumber requirement: {doc['sumber']}", ""]
 
-    lines += [f"Total: **{report['total']} test case**", "",
-              "| Jenis | Jumlah |", "|---|---|"]
-    for jenis in JENIS:
-        n = report["by_jenis"].get(jenis, 0)
-        lines.append(f"| {jenis} | {n} |")
-    lines += ["", "| Prioritas | Jumlah |", "|---|---|"]
-    for p in PRIORITAS:
-        lines.append(f"| {p} | {report['by_prioritas'].get(p, 0)} |")
+    lines += [f"Total: **{report['total']} test case**"]
+    if report.get("pakai_jenis", True):
+        lines += ["", "| Jenis | Jumlah |", "|---|---|"]
+        for jenis in JENIS:
+            lines.append(f"| {jenis} | {report['by_jenis'].get(jenis, 0)} |")
+    if report.get("pakai_prioritas", True):
+        lines += ["", "| Prioritas | Jumlah |", "|---|---|"]
+        for p in PRIORITAS:
+            lines.append(f"| {p} | {report['by_prioritas'].get(p, 0)} |")
 
     lines += ["", "## Perlu perhatian", ""]
     if report["warnings"]:
         lines += [f"- {w}" for w in report["warnings"]]
-    else:
+    elif report.get("pakai_jenis", True):
         lines += ["- Semua jenis wajib sudah tercakup."]
+    else:
+        lines += ["- Field 'jenis' tidak dipakai, jadi coverage jenis tidak dicek. "
+                  "Pastikan positif/negatif/boundary/keamanan tetap tercakup."]
 
     cek = [f"`{t}` — {k}" for t, k in saran_tag.items() if t not in report["tags_used"]]
     lines += ["", "## Cek manual (tag berikut belum dipakai — tidak selalu relevan)", ""]
@@ -166,22 +299,20 @@ def _load_checklist():
     return {"jenis_wajib": [], "jenis_tambahan": [], "tag_disarankan": []}
 
 
+def _cell(field, val):
+    if val is None:
+        return ""
+    if field == "langkah" and isinstance(val, list):
+        return "\n".join(f"{n}. {k}" for n, k in enumerate(val, 1))
+    if isinstance(val, list):
+        return ", ".join(str(v) for v in val)
+    return str(val)
+
+
 def csv_rows(doc):
-    """Baris CSV siap tulis (tanpa header)."""
-    rows = []
-    for tc in doc.get("testcases") or []:
-        langkah = "\n".join(f"{n}. {k}" for n, k in enumerate(tc.get("langkah", []), 1))
-        rows.append([
-            tc.get("id", ""),
-            tc.get("judul", ""),
-            tc.get("jenis", ""),
-            tc.get("prioritas", ""),
-            tc.get("prekondisi", ""),
-            langkah,
-            tc.get("hasil", ""),
-            ", ".join(tc.get("tag") or []),
-        ])
-    return rows
+    """Baris CSV siap tulis (tanpa header), urut sesuai columns(doc)."""
+    fields = [f for f, _ in columns(doc)]
+    return [[_cell(f, tc.get(f)) for f in fields] for tc in _cases(doc)]
 
 
 def main(argv=None):
@@ -211,7 +342,7 @@ def main(argv=None):
     csv_path = src.with_suffix(".csv")
     with open(csv_path, "w", newline="", encoding="utf-8-sig") as f:
         writer = csv.writer(f)
-        writer.writerow(CSV_HEADER)
+        writer.writerow([header for _, header in columns(doc)])
         writer.writerows(csv_rows(doc))
 
     md_path = src.with_name(src.stem + "-coverage.md")

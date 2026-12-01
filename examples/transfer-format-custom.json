@@ -1,0 +1,91 @@
+{
+  "modul": "Transfer Antar Rekening",
+  "sumber": "Contoh format custom: tanpa prioritas, ada kolom Test Data & PIC, header bahasa Inggris",
+  "format": {
+    "wajib": ["id", "judul", "jenis", "langkah", "hasil"],
+    "kolom_tambahan": ["test_data", "pic"],
+    "label": {
+      "judul": "Test Scenario",
+      "jenis": "Type",
+      "prekondisi": "Precondition",
+      "langkah": "Test Steps",
+      "hasil": "Expected Result",
+      "test_data": "Test Data",
+      "pic": "PIC"
+    }
+  },
+  "testcases": [
+    {
+      "id": "TRF-01",
+      "judul": "Transfer dengan saldo cukup",
+      "jenis": "positif",
+      "tag": ["uang"],
+      "prekondisi": "User login, saldo rekening asal Rp1.000.000",
+      "langkah": [
+        "Buka menu Transfer",
+        "Pilih rekening tujuan dan isi nominal",
+        "Konfirmasi dengan PIN yang benar"
+      ],
+      "hasil": "Transfer berhasil, saldo asal berkurang Rp100.000 dan muncul bukti transaksi dengan nomor referensi",
+      "test_data": "Nominal Rp100.000, rekening tujuan 1234567890",
+      "pic": "Andi"
+    },
+    {
+      "id": "TRF-02",
+      "judul": "Transfer dengan saldo tidak cukup",
+      "jenis": "negatif",
+      "tag": ["uang"],
+      "prekondisi": "User login, saldo rekening asal Rp50.000",
+      "langkah": [
+        "Buka menu Transfer",
+        "Isi nominal lebih besar dari saldo",
+        "Konfirmasi dengan PIN yang benar"
+      ],
+      "hasil": "Transfer ditolak dengan pesan saldo tidak cukup; saldo asal tetap Rp50.000",
+      "test_data": "Nominal Rp100.000",
+      "pic": "Andi"
+    },
+    {
+      "id": "TRF-03",
+      "judul": "Nominal di bawah minimum transfer",
+      "jenis": "boundary",
+      "tag": ["uang"],
+      "prekondisi": "Minimum transfer Rp10.000",
+      "langkah": [
+        "Buka menu Transfer",
+        "Isi nominal Rp9.999",
+        "Klik Lanjut"
+      ],
+      "hasil": "Tombol Lanjut ditolak dengan pesan minimum transfer Rp10.000",
+      "test_data": ["Rp9.999", "Rp10.000"],
+      "pic": "Andi"
+    },
+    {
+      "id": "TRF-04",
+      "judul": "Double submit tombol Konfirmasi",
+      "jenis": "keamanan",
+      "tag": ["idempotensi", "uang"],
+      "prekondisi": "User login, saldo cukup",
+      "langkah": [
+        "Isi data transfer sampai halaman konfirmasi",
+        "Klik tombol Konfirmasi dua kali dengan cepat"
+      ],
+      "hasil": "Hanya 1 transaksi tercatat; saldo hanya berkurang satu kali",
+      "test_data": "Nominal Rp100.000",
+      "pic": "Andi"
+    },
+    {
+      "id": "TRF-05",
+      "judul": "PIN salah 3 kali berturut-turut",
+      "jenis": "keamanan",
+      "tag": ["auth"],
+      "prekondisi": "User login",
+      "langkah": [
+        "Isi data transfer sampai halaman PIN",
+        "Masukkan PIN salah 3 kali"
+      ],
+      "hasil": "Transaksi dibatalkan dan akses transaksi diblokir sementara sesuai kebijakan",
+      "pic": "Andi"
+    }
+  ]
+}
