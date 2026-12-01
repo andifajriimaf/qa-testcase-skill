@@ -9,6 +9,10 @@ dengan validasi script dan laporan coverage, bukan sekadar daftar bebas agent.
 it, exports Excel-ready CSV and a coverage report. Domain focus: financial transaction
 systems. Deterministic Python, stdlib only, no network access.*
 
+![Contoh output: examples/login.json jadi CSV siap Excel](examples/screenshots/login-csv.png)
+
+*Output `python scripts/build.py examples/login.json`: 10 test case login, siap dibuka di Excel.*
+
 ## Fitur
 
 - **Suite terstruktur**: tiap case punya id unik, jenis (`positif`/`negatif`/`boundary`/`keamanan`/`data`/`usable`),
@@ -39,6 +43,18 @@ Jalankan manual:
 python scripts/build.py examples/login.json
 # -> examples/login.csv, examples/login-coverage.md
 ```
+
+### Contoh hasil
+
+Laporan coverage (`examples/login-coverage.md`): jumlah case per jenis & prioritas, plus
+tag transaksi keuangan yang belum tercakup.
+
+![Laporan coverage](examples/screenshots/login-coverage.png)
+
+Validasi script: suite yang benar lolos, suite yang salah (id duplikat, jenis/prioritas
+tidak dikenal, langkah kosong) ditolak dengan pesan per baris.
+
+![Validasi build.py](examples/screenshots/build-validation.png)
 
 ## File
 
