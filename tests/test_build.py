@@ -140,5 +140,88 @@ class TestCsv(unittest.TestCase):
             self.assertFalse((Path(d) / "login.csv").exists())
 
 
+def custom_doc():
+    doc = good_doc()
+    doc["format"] = {
+        "wajib": ["id", "judul", "jenis", "langkah", "hasil"],
+        "kolom_tambahan": ["test_data"],
+        "label": {"hasil": "Expected Result", "test_data": "Test Data"},
+    }
+    for tc in doc["testcases"]:
+        del tc["prioritas"]
+    doc["testcases"][0]["test_data"] = ["user01", "Passw0rd"]
+    return doc
+
+
+class TestFormat(unittest.TestCase):
+    def test_tanpa_format_kolom_standar(self):
+        self.assertEqual([h for _, h in build.columns(good_doc())], build.CSV_HEADER)
+
+    def test_prioritas_opsional_valid(self):
+        self.assertEqual(build.validate(custom_doc()), [])
+
+    def test_prioritas_tanpa_format_tetap_wajib(self):
+        doc = good_doc()
+        del doc["testcases"][0]["prioritas"]
+        self.assertTrue(any("'prioritas'" in e for e in build.validate(doc)))
+
+    def test_field_opsional_tetap_divalidasi_kalau_diisi(self):
+        doc = custom_doc()
+        doc["testcases"][0]["prioritas"] = "P9"
+        self.assertTrue(any("'prioritas'" in e for e in build.validate(doc)))
+
+    def test_kolom_mengikuti_format(self):
+        headers = [h for _, h in build.columns(custom_doc())]
+        self.assertNotIn("Prioritas", headers)
+        self.assertIn("Expected Result", headers)
+        self.assertEqual(headers[-1], "Test Data")
+
+    def test_kolom_tambahan_list_digabung(self):
+        rows = build.csv_rows(custom_doc())
+        self.assertEqual(rows[0][-1], "user01, Passw0rd")
+        self.assertEqual(rows[1][-1], "")
+
+    def test_coverage_tanpa_tabel_prioritas(self):
+        doc = custom_doc()
+        md = build.coverage_markdown(doc, build.coverage(doc))
+        self.assertNotIn("| Prioritas |", md)
+        self.assertIn("| Jenis |", md)
+
+    def test_field_tidak_dikenal_jadi_peringatan(self):
+        doc = good_doc()
+        doc["testcases"][0]["pic"] = "Andi"
+        self.assertEqual(build.validate(doc), [])
+        warnings = build.coverage(doc)["warnings"]
+        self.assertTrue(any("'pic'" in w and "kolom_tambahan" in w for w in warnings))
+
+    def test_format_salah(self):
+        doc = good_doc()
+        doc["format"] = {"wajib": ["judul", "prioritaz"], "kolom_tambahan": ["judul"],
+                         "label": {"xyz": "X"}, "urutan": []}
+        errors = build.validate(doc)
+        for teks in ("'prioritaz'", "'id'", "sudah field standar", "'xyz'", "'urutan'"):
+            self.assertTrue(any(teks in e for e in errors), teks)
+
+    def test_kolom_tambahan_tipe_salah(self):
+        doc = custom_doc()
+        doc["testcases"][0]["test_data"] = {"user": "x"}
+        self.assertTrue(any("'test_data'" in e for e in build.validate(doc)))
+
+    def test_main_pakai_header_custom(self):
+        with tempfile_dir() as d:
+            src = Path(d) / "login.json"
+            src.write_text(json.dumps(custom_doc()), encoding="utf-8")
+            self.assertEqual(build.main([str(src)]), 0)
+            rows = list(csv.reader(open(Path(d) / "login.csv", encoding="utf-8-sig")))
+            self.assertEqual(rows[0], ["ID", "Judul", "Jenis", "Prekondisi", "Langkah",
+                                       "Expected Result", "Tag", "Test Data"])
+
+    def test_example_format_custom_valid(self):
+        example = (Path(__file__).resolve().parent.parent / "examples"
+                   / "transfer-format-custom.json")
+        doc = json.loads(example.read_text(encoding="utf-8"))
+        self.assertEqual(build.validate(doc), [])
+
+
 if __name__ == "__main__":
     unittest.main()

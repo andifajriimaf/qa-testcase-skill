@@ -20,6 +20,9 @@ systems. Deterministic Python, stdlib only, no network access.*
   baris yang menjelaskan apa yang salah.
 - **Laporan coverage**: jenis wajib yang kosong langsung jadi peringatan; tag yang
   belum tercakup (idempotensi, timeout, dst.) ditandai untuk dicek manual.
+- **Format kolom bisa disesuaikan**: blok `format` opsional untuk bikin field jadi
+  opsional (misal tanpa prioritas), nambah kolom sendiri (Test Data, PIC), dan ganti
+  nama header (misal "Expected Result"). Tanpa blok ini, format standar tetap dipakai.
 - **Export Excel-ready**: CSV UTF-8 (dengan BOM) yang langsung rapi dibuka di Excel.
 
 ## Instalasi
@@ -40,6 +43,16 @@ python scripts/build.py examples/login.json
 # -> examples/login.csv, examples/login-coverage.md
 ```
 
+Format kolom custom (lihat bagian "Format kolom custom" di `SKILL.md`):
+
+```json
+"format": {
+  "wajib": ["id", "judul", "jenis", "langkah", "hasil"],
+  "kolom_tambahan": ["test_data", "pic"],
+  "label": {"hasil": "Expected Result", "test_data": "Test Data"}
+}
+```
+
 ## File
 
 | File | Isi |
@@ -48,6 +61,7 @@ python scripts/build.py examples/login.json
 | `scripts/build.py` | Validasi + ekspor CSV + laporan coverage (stdlib saja) |
 | `templates/checklist.json` | Definisi jenis & tag, kapan dipakai |
 | `examples/login.json` | Contoh suite jadi (modul login web, 10 case) |
+| `examples/transfer-format-custom.json` | Contoh format custom: tanpa prioritas, kolom Test Data & PIC, header bahasa Inggris |
 | `tests/` | Unit test (`python -m unittest discover -s tests`) |
 
 ## Output
