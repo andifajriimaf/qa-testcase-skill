@@ -9,6 +9,10 @@ dengan validasi script dan laporan coverage, bukan sekadar daftar bebas agent.
 it, exports Excel-ready CSV and a coverage report. Domain focus: financial transaction
 systems. Deterministic Python, stdlib only, no network access.*
 
+![Contoh output: examples/login.json jadi CSV siap Excel](examples/screenshots/login-csv.png)
+
+*Output `python scripts/build.py examples/login.json`: 10 test case login, siap dibuka di Excel.*
+
 ## Fitur
 
 - **Suite terstruktur**: tiap case punya id unik, jenis (`positif`/`negatif`/`boundary`/`keamanan`/`data`/`usable`),
@@ -20,6 +24,9 @@ systems. Deterministic Python, stdlib only, no network access.*
   baris yang menjelaskan apa yang salah.
 - **Laporan coverage**: jenis wajib yang kosong langsung jadi peringatan; tag yang
   belum tercakup (idempotensi, timeout, dst.) ditandai untuk dicek manual.
+- **Format kolom bisa disesuaikan**: blok `format` opsional untuk bikin field jadi
+  opsional (misal tanpa prioritas), nambah kolom sendiri (Test Data, PIC), dan ganti
+  nama header (misal "Expected Result"). Tanpa blok ini, format standar tetap dipakai.
 - **Export Excel-ready**: CSV UTF-8 (dengan BOM) yang langsung rapi dibuka di Excel.
 
 ## Instalasi
@@ -30,15 +37,93 @@ Butuh Python 3.8+. Tidak ada dependensi lain.
 
 ## Pemakaian
 
-Cukup tanya ke agent: *"Bikin test case buat fitur transfer antar rekening dari PRD ini."*
-Agent menulis `transfer.json`, menjalankan `build.py`, lalu menunjukkan ringkasan coverage.
+Input-nya cukup **requirement fitur**: PRD, user story, acceptance criteria, atau API
+spec. Makin jelas aturannya (limit, validasi, pesan error), makin bagus test case-nya.
 
-Jalankan manual:
+### Cara 1: lewat AI agent (disarankan)
+
+1. Pasang skill (sekali saja):
+
+   ```bash
+   git clone https://github.com/andifajriimaf/qa-testcase-skill.git ~/.claude/skills/qa-testcase
+   ```
+
+2. Minta agent bikin test case dan tempel requirement-nya. Contoh prompt:
+
+   > Bikin test case buat fitur transfer antar rekening. Requirement: minimal transfer
+   > Rp10.000, maksimal Rp25.000.000 per transaksi, wajib PIN 6 digit, saldo harus
+   > cukup, PIN salah 3x akun diblokir.
+
+3. Agent bertanya dulu hal yang belum jelas (misal *"limit harian berapa?"*) dan format
+   kolom yang dipakai (standar atau format tim kamu). Jawab, baru agent menulis case.
+4. Agent menulis `transfer.json`, menjalankan `build.py`, lalu memberi:
+   - `transfer.csv`: langsung dibuka di Excel
+   - `transfer-coverage.md`: jenis test yang sudah ada, yang kurang, dan tag yang perlu dicek
+
+Mau format Excel tim sendiri? Sebutkan saja di prompt, misalnya:
+
+> Pakai format kantorku: tanpa prioritas, tambah kolom Test Data dan PIC, header bahasa Inggris.
+
+Agent akan menambahkan blok `format` ke JSON-nya (lihat di bawah).
+
+### Cara 2: manual, tanpa AI
+
+Tulis file JSON sendiri dengan mencontoh `examples/login.json` (format standar) atau
+`examples/transfer-format-custom.json` (format custom), lalu jalankan:
 
 ```bash
-python scripts/build.py examples/login.json
-# -> examples/login.csv, examples/login-coverage.md
+python scripts/build.py transfer.json
+# -> transfer.csv, transfer-coverage.md
 ```
+
+Kalau ada yang salah (id dobel, jenis tidak dikenal, langkah kosong, dst.), script
+menolak dengan pesan per test case dan tidak menulis file.
+
+Satu test case minimal seperti ini:
+
+```json
+{
+  "id": "TRF-005",
+  "judul": "Transfer melebihi limit per transaksi ditolak",
+  "jenis": "boundary",
+  "prioritas": "P1",
+  "prekondisi": "User login, saldo Rp30.000.000",
+  "langkah": ["Buka menu Transfer", "Isi nominal Rp25.000.001", "Masukkan PIN valid"],
+  "hasil": "Transaksi ditolak dengan pesan melebihi limit; saldo tidak berubah",
+  "tag": ["uang"]
+}
+```
+
+### Format kolom custom
+
+Tambahkan blok `format` di level atas JSON (detail: bagian "Format kolom custom" di `SKILL.md`):
+
+```json
+"format": {
+  "wajib": ["id", "judul", "jenis", "langkah", "hasil"],
+  "kolom_tambahan": ["test_data", "pic"],
+  "label": {"hasil": "Expected Result", "test_data": "Test Data"}
+}
+```
+
+- `wajib`: field yang harus diisi. `prioritas` tidak ada di sini, jadi boleh dikosongkan
+  dan kolomnya hilang dari CSV.
+- `kolom_tambahan`: kolom baru di luar field standar.
+- `label`: ganti nama header CSV.
+
+Tanpa blok `format`, format standar tetap dipakai.
+
+### Contoh hasil
+
+Laporan coverage (`examples/login-coverage.md`): jumlah case per jenis & prioritas, plus
+tag transaksi keuangan yang belum tercakup.
+
+![Laporan coverage](examples/screenshots/login-coverage.png)
+
+Validasi script: suite yang benar lolos, suite yang salah (id duplikat, jenis/prioritas
+tidak dikenal, langkah kosong) ditolak dengan pesan per baris.
+
+![Validasi build.py](examples/screenshots/build-validation.png)
 
 ## File
 
@@ -48,11 +133,13 @@ python scripts/build.py examples/login.json
 | `scripts/build.py` | Validasi + ekspor CSV + laporan coverage (stdlib saja) |
 | `templates/checklist.json` | Definisi jenis & tag, kapan dipakai |
 | `examples/login.json` | Contoh suite jadi (modul login web, 10 case) |
+| `examples/transfer-format-custom.json` | Contoh format custom: tanpa prioritas, kolom Test Data & PIC, header bahasa Inggris |
 | `tests/` | Unit test (`python -m unittest discover -s tests`) |
 
 ## Output
 
 - `<nama>.csv` — ID, Judul, Jenis, Prioritas, Prekondisi, Langkah, Hasil Diharapkan, Tag
+  (kolom mengikuti blok `format` kalau diisi)
 - `<nama>-coverage.md` — jumlah case per jenis & prioritas, peringatan, daftar cek manual
 
 ## Catatan

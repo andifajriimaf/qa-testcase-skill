@@ -15,6 +15,9 @@ sistem transaksi keuangan (mobile/web/desktop), tapi dipakai untuk fitur apa pun
    dokumen yang user kasih. Kalau ada yang ambigu atau kurang (aturan limit,
    handling error, kriteria gagal), daftarkan sebagai pertanyaan dan tunjukkan ke
    user sebelum menulis test case. Jangan menebak aturan uang/limit.
+   Tanyakan juga format kolomnya: pakai format standar skill ini, atau format
+   Excel tim user (misal tanpa prioritas, ada kolom Test Data/PIC, header bahasa
+   Inggris). Kalau format tim, tulis blok `format` (lihat "Format kolom custom").
 2. **Rancang case-nya** dengan dimensi berikut (wajib ada minimal 1 case per jenis
    yang pertama):
    - `positif` — alur normal sesuai requirement
@@ -85,6 +88,36 @@ Aturan field:
 | `prekondisi` | opsional | string, kondisi awal yang harus dipenuhi |
 | `langkah` | ya | list string minimal 1, urut, boleh berisi data uji |
 | `hasil` | ya | hasil terverifikasi: nilai, status, atau tampilan spesifik |
+
+Field di luar tabel ini tidak ikut ke CSV dan muncul sebagai peringatan,
+kecuali didaftarkan di `format.kolom_tambahan`.
+
+### Format kolom custom (opsional)
+
+Tambahkan blok `format` di level atas kalau tim user pakai format Excel sendiri.
+Tanpa blok ini, semua aturan di atas berlaku seperti biasa.
+
+```json
+"format": {
+  "wajib": ["id", "judul", "jenis", "langkah", "hasil"],
+  "kolom_tambahan": ["test_data", "pic"],
+  "label": {"hasil": "Expected Result", "test_data": "Test Data"}
+}
+```
+
+| Key | Isi |
+|---|---|
+| `wajib` | field standar yang wajib diisi. `id` harus selalu ada. Default: `id`, `judul`, `jenis`, `prioritas`, `langkah`, `hasil` |
+| `kolom_tambahan` | field baru di luar field standar, ikut jadi kolom CSV (nilai: teks, angka, atau list string) |
+| `label` | ganti nama header kolom, untuk field standar maupun tambahan |
+
+- Field standar yang tidak wajib boleh dikosongkan. Kalau tidak ada satu case pun
+  yang mengisinya, kolomnya hilang dari CSV (dan tabelnya dari laporan coverage,
+  untuk `jenis`/`prioritas`). Kalau diisi, tetap divalidasi.
+- Kalau `jenis` tidak wajib dan tidak dipakai, peringatan jenis wajib juga tidak
+  muncul. Tetap sarankan ke user untuk menutup positif/negatif/boundary/keamanan.
+
+Contoh lengkap: `examples/transfer-format-custom.json`.
 
 Referensi jenis/tag lengkap + kapan dipakai: `templates/checklist.json`.
 Contoh suite jadi: `examples/login.json`.
