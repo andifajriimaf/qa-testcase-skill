@@ -63,6 +63,12 @@ python scripts/build.py examples/login.json
 - Laporan coverage menandai yang belum tercakup, bukan memaksa: tag seperti `timeout`
   kadang memang tidak relevan untuk sebuah modul.
 
+## Skill terkait
+
+- [qa-api-test-skill](https://github.com/andifajriimaf/qa-api-test-skill) — suite yang
+  sama bisa diautomate: desain test case API, generate collection Postman, jalanin
+  dengan Newman, dan lapor defect.
+
 ## Lisensi
 
 MIT. Lihat [LICENSE](LICENSE).
