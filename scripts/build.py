@@ -278,8 +278,11 @@ def coverage_markdown(doc, report):
     lines += ["", "## Perlu perhatian", ""]
     if report["warnings"]:
         lines += [f"- {w}" for w in report["warnings"]]
-    else:
+    elif report.get("pakai_jenis", True):
         lines += ["- Semua jenis wajib sudah tercakup."]
+    else:
+        lines += ["- Field 'jenis' tidak dipakai, jadi coverage jenis tidak dicek. "
+                  "Pastikan positif/negatif/boundary/keamanan tetap tercakup."]
 
     cek = [f"`{t}` — {k}" for t, k in saran_tag.items() if t not in report["tags_used"]]
     lines += ["", "## Cek manual (tag berikut belum dipakai — tidak selalu relevan)", ""]

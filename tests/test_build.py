@@ -187,6 +187,15 @@ class TestFormat(unittest.TestCase):
         self.assertNotIn("| Prioritas |", md)
         self.assertIn("| Jenis |", md)
 
+    def test_coverage_tanpa_jenis_tidak_klaim_tercakup(self):
+        doc = custom_doc()
+        doc["format"]["wajib"].remove("jenis")
+        for tc in doc["testcases"]:
+            del tc["jenis"]
+        md = build.coverage_markdown(doc, build.coverage(doc))
+        self.assertNotIn("Semua jenis wajib sudah tercakup", md)
+        self.assertIn("coverage jenis tidak dicek", md)
+
     def test_field_tidak_dikenal_jadi_peringatan(self):
         doc = good_doc()
         doc["testcases"][0]["pic"] = "Andi"
