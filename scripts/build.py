@@ -206,6 +206,8 @@ def validate(doc):
         if cek("tag") and (not isinstance(tag, list)
                            or not all(isinstance(t, str) and t.strip() for t in tag)):
             errors.append(f"{label}: field 'tag' (kalau diisi) harus list string.")
+        elif "tag" in wajib and not tag:
+            errors.append(f"{label}: field 'tag' wajib: list minimal 1 tag.")
 
         for field in fmt["tambahan"]:
             val = tc.get(field)

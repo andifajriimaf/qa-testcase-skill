@@ -196,6 +196,12 @@ class TestFormat(unittest.TestCase):
         self.assertNotIn("Semua jenis wajib sudah tercakup", md)
         self.assertIn("coverage jenis tidak dicek", md)
 
+    def test_tag_wajib_tidak_boleh_kosong(self):
+        doc = custom_doc()
+        doc["format"]["wajib"].append("tag")
+        doc["testcases"][0]["tag"] = []
+        self.assertTrue(any("'tag' wajib" in e for e in build.validate(doc)))
+
     def test_field_tidak_dikenal_jadi_peringatan(self):
         doc = good_doc()
         doc["testcases"][0]["pic"] = "Andi"
