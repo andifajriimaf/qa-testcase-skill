@@ -26,7 +26,7 @@ ESCAPE_CODE = re.compile("(_x[0-9A-Fa-f]{4}_)")
 def _cell(ref, value, style):
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         return f'<c r="{ref}" s="{style}"><v>{value}</v></c>'
-    text = escape(ESCAPE_CODE.sub(r"_x005F\1", INVALID_XML.sub("", str(value))))
+    text = escape(ESCAPE_CODE.sub(r"_x005F\1", INVALID_XML.sub("", str(value))), {"\r": "&#13;"})
     return f'<c r="{ref}" s="{style}" t="inlineStr"><is><t xml:space="preserve">{text}</t></is></c>'
 
 

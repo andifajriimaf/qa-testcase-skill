@@ -10,7 +10,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
-import build
+import build  # noqa: E402
+import xlsx  # noqa: E402
 
 
 @contextlib.contextmanager
@@ -284,6 +285,10 @@ class TestXlsx(unittest.TestCase):
         self.assertEqual(rows["Jenis: positif"], "1")
         self.assertEqual(rows["Prioritas: P2"], "1")
         self.assertTrue(any("boundary" in w for w in warnings))
+
+    def test_carriage_return_preserved(self):
+        root = ET.fromstring(xlsx.sheet_xml([["a\r\nb"]], [10], lambda r, c, v: xlsx.CELL))
+        self.assertEqual(root.find(f"{SS}sheetData/{SS}row/{SS}c/{SS}is/{SS}t").text, "a\r\nb")
 
     def test_custom_format_columns(self):
         xlsx_path, _ = self.build(custom_doc())
