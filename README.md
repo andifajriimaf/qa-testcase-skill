@@ -6,12 +6,15 @@ dengan validasi script dan laporan coverage, bukan sekadar daftar bebas agent.
 
 *Test case generator skill for AI agents: turns a requirement into a structured suite
 (positive / negative / boundary / security cases, priorities, numbered steps), validates
-it, exports Excel-ready CSV and a coverage report. Domain focus: financial transaction
+it, exports an Excel workbook (.xlsx), CSV and a coverage report. Domain focus: financial transaction
 systems. Deterministic Python, stdlib only, no network access.*
 
-![Contoh output: examples/login.json jadi CSV siap Excel](examples/screenshots/login-csv.png)
+![Contoh output: examples/login.json jadi file Excel](examples/screenshots/login-xlsx.png)
 
-*Output `python scripts/build.py examples/login.json`: 10 test case login, siap dibuka di Excel.*
+*Output `python scripts/build.py examples/login.json`: 10 test case login di [examples/login.xlsx](examples/login.xlsx).
+Sheet kedua, "Ringkasan", berisi jumlah case per jenis & prioritas:*
+
+![Sheet Ringkasan](examples/screenshots/login-xlsx-ringkasan.png)
 
 ## Fitur
 
@@ -27,7 +30,10 @@ systems. Deterministic Python, stdlib only, no network access.*
 - **Format kolom bisa disesuaikan**: blok `format` opsional untuk bikin field jadi
   opsional (misal tanpa prioritas), nambah kolom sendiri (Test Data, PIC), dan ganti
   nama header (misal "Expected Result"). Tanpa blok ini, format standar tetap dipakai.
-- **Export Excel-ready**: CSV UTF-8 (dengan BOM) yang langsung rapi dibuka di Excel.
+- **Export Excel asli (.xlsx)**: header berwarna, langkah per baris, filter, plus sheet
+  Ringkasan. Aman dibuka di Excel dengan setting regional apa pun (CSV dengan pemisah
+  koma sering numpuk di 1 kolom kalau Windows-nya pakai setting Indonesia). CSV tetap
+  ikut dibuat untuk import ke tool lain.
 
 ## Instalasi
 
@@ -57,7 +63,8 @@ spec. Makin jelas aturannya (limit, validasi, pesan error), makin bagus test cas
 3. Agent bertanya dulu hal yang belum jelas (misal *"limit harian berapa?"*) dan format
    kolom yang dipakai (standar atau format tim kamu). Jawab, baru agent menulis case.
 4. Agent menulis `transfer.json`, menjalankan `build.py`, lalu memberi:
-   - `transfer.csv`: langsung dibuka di Excel
+   - `transfer.xlsx`: langsung dibuka di Excel
+   - `transfer.csv`: isi yang sama, buat import ke tool lain
    - `transfer-coverage.md`: jenis test yang sudah ada, yang kurang, dan tag yang perlu dicek
 
 Mau format Excel tim sendiri? Sebutkan saja di prompt, misalnya:
@@ -73,7 +80,7 @@ Tulis file JSON sendiri dengan mencontoh `examples/login.json` (format standar) 
 
 ```bash
 python scripts/build.py transfer.json
-# -> transfer.csv, transfer-coverage.md
+# -> transfer.xlsx, transfer.csv, transfer-coverage.md
 ```
 
 Kalau ada yang salah (id dobel, jenis tidak dikenal, langkah kosong, dst.), script
@@ -130,14 +137,17 @@ tidak dikenal, langkah kosong) ditolak dengan pesan per baris.
 | File | Isi |
 |---|---|
 | `SKILL.md` | Instruksi untuk agent: workflow, skema JSON, aturan field |
-| `scripts/build.py` | Validasi + ekspor CSV + laporan coverage (stdlib saja) |
+| `scripts/build.py` | Validasi + ekspor Excel/CSV + laporan coverage (stdlib saja) |
+| `scripts/xlsx.py` | Penulis file .xlsx tanpa dependensi |
 | `templates/checklist.json` | Definisi jenis & tag, kapan dipakai |
 | `examples/login.json` | Contoh suite jadi (modul login web, 10 case) |
+| `examples/login.xlsx` | Hasil `build.py` dari `login.json` |
 | `examples/transfer-format-custom.json` | Contoh format custom: tanpa prioritas, kolom Test Data & PIC, header bahasa Inggris |
 | `tests/` | Unit test (`python -m unittest discover -s tests`) |
 
 ## Output
 
+- `<nama>.xlsx` — sheet "Test Case" (kolom sama dengan CSV) dan sheet "Ringkasan"
 - `<nama>.csv` — ID, Judul, Jenis, Prioritas, Prekondisi, Langkah, Hasil Diharapkan, Tag
   (kolom mengikuti blok `format` kalau diisi)
 - `<nama>-coverage.md` — jumlah case per jenis & prioritas, peringatan, daftar cek manual

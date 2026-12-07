@@ -37,7 +37,7 @@ sistem transaksi keuangan (mobile/web/desktop), tapi dipakai untuk fitur apa pun
    ```bash
    python scripts/build.py login.json
    ```
-   Output (di folder file input): `login.csv` (siap dibuka di Excel) dan
+   Output (di folder file input): `login.xlsx` (file Excel), `login.csv`, dan
    `login-coverage.md` (ringkasan). Perbaiki semua **error** validasi. Lalu baca
    **peringatan coverage**: kalau ada jenis wajib yang kosong, tambahkan
    case-nya dan jalankan ulang.
@@ -124,6 +124,9 @@ Contoh suite jadi: `examples/login.json`.
 
 ## Hasil akhir
 
+- `<nama>.xlsx` — file Excel asli: sheet "Test Case" (kolom sama dengan CSV, header
+  berwarna, langkah per baris, filter) dan sheet "Ringkasan" (jumlah per jenis &
+  prioritas, peringatan). Kasih file ini ke user sebagai hasil utama.
 - `<nama>.csv` — kolom: ID, Judul, Jenis, Prioritas, Prekondisi, Langkah,
   Hasil Diharapkan, Tag. Encoding UTF-8 dengan BOM, langsung rapi dibuka di
   Excel.
