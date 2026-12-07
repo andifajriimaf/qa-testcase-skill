@@ -7,7 +7,8 @@ Pemakaian:
 
 Output (di folder yang sama dengan file input):
 
-    <nama>.csv         — tabel test case, siap dibuka di Excel
+    <nama>.xlsx        — file Excel: sheet "Test Case" + sheet "Ringkasan"
+    <nama>.csv         — tabel test case yang sama, buat tool lain / import
     <nama>-coverage.md — ringkasan jenis/prioritas + peringatan coverage
 
 Cuma pakai library bawaan Python (3.8+), tidak ada dependensi, tidak ada
@@ -20,6 +21,8 @@ import json
 import sys
 from collections import Counter
 from pathlib import Path
+
+import xlsx
 
 JENIS = ("positif", "negatif", "boundary", "keamanan", "data", "usable")
 PRIORITAS = ("P1", "P2", "P3")
@@ -315,6 +318,31 @@ def csv_rows(doc):
     return [[_cell(f, tc.get(f)) for f in fields] for tc in _cases(doc)]
 
 
+LEBAR_KOLOM = {"id": 9, "judul": 36, "jenis": 11, "prioritas": 10, "prekondisi": 30,
+               "langkah": 48, "hasil": 40, "tag": 18}
+
+
+def ringkasan_rows(report):
+    rows = [["Total test case", report["total"]]]
+    if report["pakai_jenis"]:
+        rows += [[f"Jenis: {j}", report["by_jenis"].get(j, 0)] for j in JENIS]
+    if report["pakai_prioritas"]:
+        rows += [[f"Prioritas: {p}", report["by_prioritas"].get(p, 0)] for p in PRIORITAS]
+    rows += [["Peringatan", w] for w in report["warnings"]]
+    return rows
+
+
+def write_xlsx(doc, report, path):
+    cols = columns(doc)
+    rows = [[header for _, header in cols]] + csv_rows(doc)
+    widths = [LEBAR_KOLOM.get(f, 22) for f, _ in cols]
+    test_case = xlsx.sheet_xml(rows, widths, lambda r, c, v: xlsx.HEADER if r == 1 else xlsx.CELL,
+                               freeze_header=True)
+    ringkasan = xlsx.sheet_xml(ringkasan_rows(report), [22, 80],
+                               lambda r, c, v: xlsx.LABEL if c == 0 else xlsx.CELL)
+    xlsx.write_xlsx(path, [("Test Case", test_case), ("Ringkasan", ringkasan)])
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("input", help="file JSON test case (lihat examples/login.json)")
@@ -345,10 +373,14 @@ def main(argv=None):
         writer.writerow([header for _, header in columns(doc)])
         writer.writerows(csv_rows(doc))
 
+    xlsx_path = src.with_suffix(".xlsx")
+    write_xlsx(doc, report, xlsx_path)
+
     md_path = src.with_name(src.stem + "-coverage.md")
     md_path.write_text(coverage_markdown(doc, report), encoding="utf-8")
 
     print(f"OK: {report['total']} test case tervalidasi.")
+    print(f"  Excel   : {xlsx_path}")
     print(f"  CSV     : {csv_path}")
     print(f"  Coverage: {md_path}")
     for w in report["warnings"]:

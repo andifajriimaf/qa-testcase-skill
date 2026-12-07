@@ -4,11 +4,14 @@ import json
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
+import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
-import build
+import build  # noqa: E402
+import xlsx  # noqa: E402
 
 
 @contextlib.contextmanager
@@ -236,6 +239,65 @@ class TestFormat(unittest.TestCase):
                    / "transfer-format-custom.json")
         doc = json.loads(example.read_text(encoding="utf-8"))
         self.assertEqual(build.validate(doc), [])
+
+
+SS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+
+
+def xlsx_sheet(path, n):
+    with zipfile.ZipFile(path) as z:
+        for name in z.namelist():
+            if name.endswith((".xml", ".rels")):
+                ET.fromstring(z.read(name))
+        root = ET.fromstring(z.read(f"xl/worksheets/sheet{n}.xml"))
+        names = [s.get("name") for s in ET.fromstring(z.read("xl/workbook.xml")).iter(SS + "sheet")]
+    rows = []
+    for row in root.iter(SS + "row"):
+        vals = []
+        for c in row.findall(SS + "c"):
+            t = c.find(f"{SS}is/{SS}t")
+            vals.append(t.text or "" if t is not None else c.find(SS + "v").text)
+        rows.append(vals)
+    return names, rows
+
+
+class TestXlsx(unittest.TestCase):
+    def build(self, doc):
+        d = tempfile.mkdtemp()
+        src = Path(d) / "login.json"
+        src.write_text(json.dumps(doc), encoding="utf-8")
+        self.assertEqual(build.main([str(src)]), 0)
+        return Path(d) / "login.xlsx", Path(d) / "login.csv"
+
+    def test_test_case_sheet_matches_csv(self):
+        xlsx_path, csv_path = self.build(good_doc())
+        names, rows = xlsx_sheet(xlsx_path, 1)
+        self.assertEqual(names, ["Test Case", "Ringkasan"])
+        self.assertEqual(rows, list(csv.reader(open(csv_path, encoding="utf-8-sig"))))
+        self.assertEqual(rows[1][5], "1. Buka halaman login\n2. Isi kredensial valid\n3. Klik Masuk")
+
+    def test_ringkasan_sheet(self):
+        xlsx_path, _ = self.build(good_doc())
+        sheet = xlsx_sheet(xlsx_path, 2)[1]
+        rows = dict((r[0], r[1]) for r in sheet)
+        warnings = [r[1] for r in sheet if r[0] == "Peringatan"]
+        self.assertEqual(rows["Total test case"], "2")
+        self.assertEqual(rows["Jenis: positif"], "1")
+        self.assertEqual(rows["Prioritas: P2"], "1")
+        self.assertTrue(any("boundary" in w for w in warnings))
+
+    def test_carriage_return_preserved(self):
+        root = ET.fromstring(xlsx.sheet_xml([["a\r\nb"]], [10], lambda r, c, v: xlsx.CELL))
+        self.assertEqual(root.find(f"{SS}sheetData/{SS}row/{SS}c/{SS}is/{SS}t").text, "a\r\nb")
+
+    def test_custom_format_columns(self):
+        xlsx_path, _ = self.build(custom_doc())
+        _, rows = xlsx_sheet(xlsx_path, 1)
+        self.assertIn("Expected Result", rows[0])
+        self.assertIn("Test Data", rows[0])
+        self.assertNotIn("Prioritas", rows[0])
+        ringkasan = [r[0] for r in xlsx_sheet(xlsx_path, 2)[1]]
+        self.assertFalse(any(k.startswith("Prioritas") for k in ringkasan))
 
 
 if __name__ == "__main__":
